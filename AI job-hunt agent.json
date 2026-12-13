@@ -1,0 +1,377 @@
+{
+  "name": "AI job-hunt agent",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c8156a05-4fa6-4861-ae32-ec058a3b2276",
+              "name": "job_title",
+              "value": "DevOps Engineer - AI Agentic",
+              "type": "string"
+            },
+            {
+              "id": "86359f21-a802-4efa-b655-db655d9e299c",
+              "name": "company",
+              "value": "Cognizant",
+              "type": "string"
+            },
+            {
+              "id": "ffcd5ff8-5be8-4ebc-ba74-06ebcb5a0927",
+              "name": "job_description",
+              "value": "As a DevOps Engineer you will be responsible for implementing application solutions both in the cloud as well as participating in technical research and development to enable continuing innovation within the DevOps space.  Implement scalable, resilient, and secure solutions in the public cloud, especially in AWS.  Participate in automation initiatives to streamline processes, improve efficiencies and reduce hosting cost  Work closely with Product Owner, Platform Team, Solution Architects and development teams for continuous improvement  Enhance and drive automation and \"Infrastructure as Code\" delivery  Deliver cloud projects in an Agile environment  Participating in technical discussion with existing & potential clients and internal teams,  Participate in research and development to deliver complex cloud-native solutions or on-premises  Ability to analyse and troubleshoot complex software and infrastructure issues, and develop tools/systems for task automation  BAU Support as needed for critical and escalated issue  Responsible for managing and upgrading DevOps toolsets.  Maintaining 100% automation coverage of core Insight build and deploy using cloud-native services and containers  Job Qualifications  At least 3 to 5 years’ experience working with cloud services like AWS.  Solid experience in designing and implementing complex DevOps solutions  Experience within cloud hosted environments such as Amazon AWS and Google GCP cloud, AWS Lambda and AWS CloudFormation.  A good AWS DevOps development background",
+              "type": "string"
+            },
+            {
+              "id": "9b7556cb-0453-4674-9ea4-916a3fe4628a",
+              "name": "hr_name",
+              "value": "Hiring Team",
+              "type": "string"
+            },
+            {
+              "id": "68d40f42-4c31-43dc-bd61-f074ceef194e",
+              "name": "resume",
+              "value": "Kausar Azam, software engineer, Cognizant, 2+ years. Built an AI agent platform on AWS: RAG on Amazon Bedrock (Claude) with Titan embeddings in pgvector; orchestrator, analyzer, generator and healer agents; Playwright + TypeScript automation; GitLab CI/CD with OIDC; Terraform, Docker, ECS Fargate; HealthLake, Athena, FHIR R4. Earlier: Axway MFT SecureTransport (SFTP/FTPS/HTTPS/SMB), IBM ACE/MQ. Skills: Java, Spring Boot, TypeScript/Node.js, Python, AWS, Kubernetes, Jenkins, MCP, agentic AI, prompt engineering. Certs: AWS Cloud Practitioner, AWS AI Practitioner, Azure Fundamentals, Claude Certified Developer - Professional. Portfolio: https://portfolio-kausar.vercel.app/",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        -192
+      ],
+      "id": "dff3a798-87e1-472f-8972-b1f0fdff335f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Analyze the candidate's resume against the job description provided in the system instructions. Output must be valid JSON: double-quoted keys and strings, escape any quotes or line breaks inside strings, and no trailing commas.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a job-matching assistant. Compare the candidate's resume with the job.  Resume: {{ $json.resume }}  Job: {{ $json.job_title }} at {{ $json.company }}  Description: {{ $json.job_description }}  Return ONLY valid JSON with these keys: - \"score\": integer 0-100 (fit for the role) - \"reason\": one sentence - \"email_subject\": a short subject line - \"email_body\": a cold email to {{ $json.hr_name }}, under 130 words, plain text, mentioning 2-3 specific resume points that match the job, ending with the portfolio link. Do not invent skills or experience that are not in the resume.Style rules for email_body: write in a natural, direct first-person voice. Do not use phrases like \"I am excited\", \"perfect fit\" or \"the exact\". Do not claim experience beyond what the resume states. Keep it factual: what I built, with which tools, and why it relates to this role. End with one short line asking about next steps."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -160,
+        -240
+      ],
+      "id": "984e4030-3b53-4b32-9d66-2482086ed5de",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -240,
+        80
+      ],
+      "id": "3cd7ba7e-a74a-4107-9428-4becf65a6ba8",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "VWtMxCmThWzXlfUz",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\nlet raw = input.text ?? input.output ?? input.response ?? input;\n\nif (typeof raw === \"string\") {\n  raw = raw.trim();\n  // keep only the JSON object, dropping any ```json fences or extra text\n  const start = raw.indexOf(\"{\");\n  const end = raw.lastIndexOf(\"}\");\n  if (start !== -1 && end !== -1) raw = raw.slice(start, end + 1);\n  // remove trailing commas before } or ]\n  raw = raw.replace(/,\\s*([}\\]])/g, \"$1\");\n}\n\nconst result = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n\nconst score = Number(result.score);\nif (!Number.isFinite(score)) {\n  throw new Error(\"Invalid or missing score in Gemini response\");\n}\n\nreturn [{\n  json: {\n    score,\n    reason: result.reason,\n    email_subject: result.email_subject,\n    email_body: result.email_body\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        -240
+      ],
+      "id": "b180bf5c-33b6-4516-aa98-c9989d826965",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a5a2a549-c8e7-42c9-a274-287f83e94587",
+              "leftValue": "",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        400,
+        -240
+      ],
+      "id": "72fa590e-e868-4c4a-9d8c-02d541d741e8",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "formTitle": "AI Job Hunt Agent",
+        "formDescription": "Enter job details to evaluate your resume and generate a tailored application email.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Job title",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Company",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Job description",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "HR name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "HR email",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -624,
+        -32
+      ],
+      "id": "83025e80-8b71-46ec-9c5f-83d66ef43f54",
+      "name": "On form submission",
+      "webhookId": "ed1ae4ad-beab-4f11-b7f0-298b3a339b5c"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "1216470721",
+        "message": "={{ $json.score }}/100: {{ $('Edit Fields').item.json.job_title }} at {{ $('Edit Fields').item.json.company }}\n{{ $json.reason }}\n\nSubject: {{ $json.email_subject }}\n\n{{ $json.email_body }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Apply for this Job",
+            "disapproveLabel": "❌ Skip this Job"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        80
+      ],
+      "id": "d737c76c-5de7-4d2c-afef-1e1cfb4775bb",
+      "name": "Send message and wait for response",
+      "webhookId": "8f7873a0-087a-4e39-a83d-50238c755b2b",
+      "credentials": {
+        "telegramApi": {
+          "id": "3GTGTYjromwi1GcC",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "57fff367-67e5-4208-8085-5d7871bd0ddf",
+              "leftValue": "",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        256,
+        128
+      ],
+      "id": "934860d8-3c85-4b94-89b4-baa381483561",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "=kausarazam32@gmail.com",
+        "subject": "={{ $('Code in JavaScript').item.json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Code in JavaScript').item.json.email_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        48
+      ],
+      "id": "424d757b-04e8-4f42-a007-876ef4c5f29a",
+      "name": "Send a message",
+      "webhookId": "bf98abbe-9c06-4c7c-9c30-1e35e8eca723",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DY1aePUQHCIcTFEy",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "7c9cfb5d-7c13-4b10-8fd5-ab3f8960a5e5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ff522c6e615c15f26dcb62130bfb5669a1069ea5a69162ac4d368a4f66450214"
+  },
+  "nodeGroups": [],
+  "id": "qLoHevHOdVjIeXsy",
+  "tags": []
+}
